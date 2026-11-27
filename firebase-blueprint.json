@@ -1,0 +1,659 @@
+{
+  "entities": {
+    "OwnerConfig": {
+      "title": "OwnerConfig",
+      "description": "Konfigurasi klaim akun pemilik utama berbasis username/password (dibuat sekali saat setup awal).",
+      "type": "object",
+      "properties": {
+        "storeId": {
+          "type": "string",
+          "enum": ["telaga_mas"],
+          "maxLength": 32
+        },
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerUsername": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 40,
+          "pattern": "^[a-z0-9._\\-]+$"
+        },
+        "ownerName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["storeId", "ownerUid", "ownerUsername", "ownerName", "createdAt"]
+    },
+    "AppSettings": {
+      "title": "AppSettings",
+      "description": "Konfigurasi dasar usaha dan daftar nama shift/operator kasir.",
+      "type": "object",
+      "properties": {
+        "storeId": {
+          "type": "string",
+          "enum": ["telaga_mas"],
+          "maxLength": 32,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "storeName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "profilePhoto": {
+          "type": "string",
+          "maxLength": 60000,
+          "description": "Data URL foto profil/logo usaha yang dikompresi dari perangkat."
+        },
+        "initialized": {
+          "type": "boolean"
+        },
+        "operators": {
+          "type": "array",
+          "description": "Daftar nama operator/kasir aktif untuk pencatatan shift (maksimal 20)."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedByUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        }
+      },
+      "required": ["storeId", "storeName", "initialized", "operators", "updatedAt", "updatedByUid"]
+    },
+    "Employee": {
+      "title": "Employee",
+      "description": "Akun karyawan dengan username & password terenkripsi untuk mengakses sistem Pemancingan Telaga Mas & Kantin.",
+      "type": "object",
+      "properties": {
+        "username": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 40,
+          "pattern": "^[a-z0-9._\\-]+$"
+        },
+        "loginEmail": {
+          "type": "string",
+          "format": "email",
+          "minLength": 5,
+          "maxLength": 150
+        },
+        "email": {
+          "type": "string",
+          "maxLength": 150
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "role": {
+          "type": "string",
+          "enum": ["admin", "kasir"]
+        },
+        "passwordSalt": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 64
+        },
+        "passwordHash": {
+          "type": "string",
+          "minLength": 32,
+          "maxLength": 128
+        },
+        "isActive": {
+          "type": "boolean"
+        },
+        "addedByUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "username",
+        "loginEmail",
+        "email",
+        "name",
+        "role",
+        "passwordSalt",
+        "passwordHash",
+        "isActive",
+        "addedByUid",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "MasterItem": {
+      "title": "MasterItem",
+      "description": "Master produk kantin, tiket kolam, sewa alat, umpan, dan hasil timbang ikan.",
+      "type": "object",
+      "properties": {
+        "storeId": {
+          "type": "string",
+          "enum": ["telaga_mas"],
+          "maxLength": 32
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "unit": {
+          "type": "string",
+          "enum": ["Pemancingan", "Kantin"]
+        },
+        "itemType": {
+          "type": "string",
+          "enum": ["Barang Fisik", "Jasa / Non-Stok"]
+        },
+        "category": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "unitLabel": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 20
+        },
+        "sellPrice": {
+          "type": "number"
+        },
+        "costPrice": {
+          "type": "number"
+        },
+        "stockInitial": {
+          "type": "number"
+        },
+        "stockIn": {
+          "type": "number"
+        },
+        "stockOut": {
+          "type": "number"
+        },
+        "stockCurrent": {
+          "type": "number"
+        },
+        "minStockAlert": {
+          "type": "number"
+        },
+        "isActive": {
+          "type": "boolean"
+        },
+        "createdByUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "storeId",
+        "name",
+        "unit",
+        "itemType",
+        "category",
+        "unitLabel",
+        "sellPrice",
+        "costPrice",
+        "stockInitial",
+        "stockIn",
+        "stockOut",
+        "stockCurrent",
+        "minStockAlert",
+        "isActive",
+        "createdByUid",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ExpenseCategory": {
+      "title": "ExpenseCategory",
+      "description": "Master kategori pengeluaran operasional per unit usaha.",
+      "type": "object",
+      "properties": {
+        "storeId": {
+          "type": "string",
+          "enum": ["telaga_mas"],
+          "maxLength": 32
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "unit": {
+          "type": "string",
+          "enum": ["Pemancingan", "Kantin", "Operasional Bersama"]
+        },
+        "isActive": {
+          "type": "boolean"
+        },
+        "createdByUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["storeId", "name", "unit", "isActive", "createdByUid", "createdAt", "updatedAt"]
+    },
+    "Transaction": {
+      "title": "Transaction",
+      "description": "Struk/nota transaksi penjualan gabungan atau per unit dengan multi-pembayaran dan pelacakan piutang.",
+      "type": "object",
+      "properties": {
+        "storeId": {
+          "type": "string",
+          "enum": ["telaga_mas"],
+          "maxLength": 32
+        },
+        "receiptNumber": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 40,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "transactionDate": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "items": {
+          "type": "array",
+          "description": "Daftar item pada struk (1 sampai 50 item)."
+        },
+        "pemancinganRevenue": {
+          "type": "number"
+        },
+        "pemancinganHpp": {
+          "type": "number"
+        },
+        "kantinRevenue": {
+          "type": "number"
+        },
+        "kantinHpp": {
+          "type": "number"
+        },
+        "totalAmount": {
+          "type": "number"
+        },
+        "totalHpp": {
+          "type": "number"
+        },
+        "paymentMethod": {
+          "type": "string",
+          "enum": ["Tunai", "Transfer", "QRIS", "Kredit"]
+        },
+        "paymentStatus": {
+          "type": "string",
+          "enum": ["Lunas", "Sebagian", "Belum Lunas"]
+        },
+        "paidAmount": {
+          "type": "number"
+        },
+        "cashReceived": {
+          "type": "number"
+        },
+        "changeAmount": {
+          "type": "number"
+        },
+        "remainingDebt": {
+          "type": "number"
+        },
+        "customerName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "cashierName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "createdByUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "storeId",
+        "receiptNumber",
+        "transactionDate",
+        "items",
+        "pemancinganRevenue",
+        "pemancinganHpp",
+        "kantinRevenue",
+        "kantinHpp",
+        "totalAmount",
+        "totalHpp",
+        "paymentMethod",
+        "paymentStatus",
+        "paidAmount",
+        "remainingDebt",
+        "customerName",
+        "notes",
+        "cashierName",
+        "createdByUid",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "DebtPayment": {
+      "title": "DebtPayment",
+      "description": "Catatan cicilan atau pelunasan piutang pelanggan terkait nota kredit.",
+      "type": "object",
+      "properties": {
+        "storeId": {
+          "type": "string",
+          "enum": ["telaga_mas"],
+          "maxLength": 32
+        },
+        "transactionId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "receiptNumber": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 40,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "customerName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "paymentDate": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "amount": {
+          "type": "number"
+        },
+        "paymentMethod": {
+          "type": "string",
+          "enum": ["Tunai", "Transfer", "QRIS"]
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "recordedByName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "createdByUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "storeId",
+        "transactionId",
+        "receiptNumber",
+        "customerName",
+        "paymentDate",
+        "amount",
+        "paymentMethod",
+        "notes",
+        "recordedByName",
+        "createdByUid",
+        "createdAt"
+      ]
+    },
+    "Expense": {
+      "title": "Expense",
+      "description": "Pencatatan pengeluaran operasional unit Pemancingan, Kantin, atau Operasional Bersama.",
+      "type": "object",
+      "properties": {
+        "storeId": {
+          "type": "string",
+          "enum": ["telaga_mas"],
+          "maxLength": 32
+        },
+        "expenseDate": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "unit": {
+          "type": "string",
+          "enum": ["Pemancingan", "Kantin", "Operasional Bersama"]
+        },
+        "category": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "amount": {
+          "type": "number"
+        },
+        "description": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+        },
+        "paymentMethod": {
+          "type": "string",
+          "enum": ["Tunai", "Transfer"]
+        },
+        "recordedByName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "createdByUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "storeId",
+        "expenseDate",
+        "unit",
+        "category",
+        "amount",
+        "description",
+        "paymentMethod",
+        "recordedByName",
+        "createdByUid",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "StockMovement": {
+      "title": "StockMovement",
+      "description": "Riwayat mutasi stok barang fisik (stok masuk, penjualan, dan roll-back nota).",
+      "type": "object",
+      "properties": {
+        "storeId": {
+          "type": "string",
+          "enum": ["telaga_mas"],
+          "maxLength": 32
+        },
+        "itemId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "itemName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "unit": {
+          "type": "string",
+          "enum": ["Pemancingan", "Kantin"]
+        },
+        "movementDate": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "type": {
+          "type": "string",
+          "enum": ["Stok Masuk", "Penjualan", "Roll-back Nota", "Penyesuaian"]
+        },
+        "qtyChange": {
+          "type": "number"
+        },
+        "referenceId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "recordedByName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "createdByUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "storeId",
+        "itemId",
+        "itemName",
+        "unit",
+        "movementDate",
+        "type",
+        "qtyChange",
+        "referenceId",
+        "notes",
+        "recordedByName",
+        "createdByUid",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/owner_config/{configId}": {
+      "schema": { "$ref": "#/entities/OwnerConfig" },
+      "description": "Klaim akun pemilik utama toko."
+    },
+    "/app_settings/{settingId}": {
+      "schema": { "$ref": "#/entities/AppSettings" },
+      "description": "Pengaturan toko dan daftar shift operator kasir."
+    },
+    "/employees/{employeeId}": {
+      "schema": { "$ref": "#/entities/Employee" },
+      "description": "Daftar karyawan yang diberi akses login Google."
+    },
+    "/master_items/{itemId}": {
+      "schema": { "$ref": "#/entities/MasterItem" },
+      "description": "Master produk kantin, tiket kolam, umpan, sewa alat, dan timbang ikan."
+    },
+    "/expense_categories/{categoryId}": {
+      "schema": { "$ref": "#/entities/ExpenseCategory" },
+      "description": "Master kategori pengeluaran."
+    },
+    "/transactions/{transactionId}": {
+      "schema": { "$ref": "#/entities/Transaction" },
+      "description": "Nota transaksi penjualan dengan rincian unit Pemancingan & Kantin."
+    },
+    "/debt_payments/{paymentId}": {
+      "schema": { "$ref": "#/entities/DebtPayment" },
+      "description": "Riwayat cicilan dan pelunasan piutang pelanggan."
+    },
+    "/expenses/{expenseId}": {
+      "schema": { "$ref": "#/entities/Expense" },
+      "description": "Riwayat pengeluaran operasional."
+    },
+    "/stock_movements/{movementId}": {
+      "schema": { "$ref": "#/entities/StockMovement" },
+      "description": "Log mutasi persediaan barang fisik."
+    }
+  }
+}

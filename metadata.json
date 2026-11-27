@@ -1,0 +1,6 @@
+{
+  "name": "Pemancingan Telaga Mas & Kantin",
+  "description": "Sistem kasir terpadu, manajemen stok, piutang pelanggan, dan laporan keuangan laba rugi untuk Pemancingan Telaga Mas & Kantin.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

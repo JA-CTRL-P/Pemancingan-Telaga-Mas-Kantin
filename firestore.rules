@@ -1,0 +1,448 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // 1. Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // 2. Global Helpers & Primitives
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null
+        && request.auth.token.email is string
+        && (
+          request.auth.token.email_verified == true
+          || (
+            request.auth.token.firebase.sign_in_provider == 'password'
+            && request.auth.token.email.lower().matches('^[a-z0-9._\\-]+@telagamas\\.local$')
+          )
+        );
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidDateStr(d) {
+      return d is string && d.size() == 10 && d.matches('^\\d{4}-\\d{2}-\\d{2}$');
+    }
+
+    function isOwnerEmail() {
+      return request.auth != null
+        && request.auth.token.email_verified == true
+        && request.auth.token.email is string
+        && request.auth.token.email.lower() == 'pemancingantelagamas1@gmail.com';
+    }
+
+    function employeeDocId() {
+      return request.auth.token.email.lower().replace('[^a-z0-9]', '_');
+    }
+
+    function isActiveEmployee() {
+      return isSignedIn()
+        && exists(/databases/$(database)/documents/employees/$(employeeDocId()))
+        && get(/databases/$(database)/documents/employees/$(employeeDocId())).data.isActive == true;
+    }
+
+    function isAdmin() {
+      return isOwnerEmail()
+        || (
+          isSignedIn()
+          && exists(/databases/$(database)/documents/owner_config/primary)
+          && get(/databases/$(database)/documents/owner_config/primary).data.ownerUid == request.auth.uid
+        )
+        || (
+          isActiveEmployee()
+          && get(/databases/$(database)/documents/employees/$(employeeDocId())).data.role == 'admin'
+        );
+    }
+
+    function isStaff() {
+      return isOwnerEmail() || isActiveEmployee();
+    }
+
+    // 3. Entity Validation Helpers (Validation Blueprints)
+    function isValidOwnerConfig(data) {
+      return data.keys().hasAll(['storeId', 'ownerUid', 'ownerUsername', 'ownerName', 'createdAt'])
+        && data.keys().hasOnly(['storeId', 'ownerUid', 'ownerUsername', 'ownerName', 'createdAt'])
+        && data.storeId == 'telaga_mas'
+        && isValidId(data.ownerUid)
+        && data.ownerUsername is string && data.ownerUsername.size() >= 3 && data.ownerUsername.size() <= 40 && data.ownerUsername.matches('^[a-z0-9._\\-]+$')
+        && data.ownerName is string && data.ownerName.size() >= 1 && data.ownerName.size() <= 80
+        && data.createdAt is timestamp;
+    }
+
+    function isValidAppSettings(data) {
+      return data.keys().hasAll(['storeId', 'storeName', 'initialized', 'operators', 'updatedAt', 'updatedByUid'])
+        && data.keys().hasOnly(['storeId', 'storeName', 'profilePhoto', 'initialized', 'operators', 'updatedAt', 'updatedByUid'])
+        && data.storeId == 'telaga_mas'
+        && data.storeName is string && data.storeName.size() >= 1 && data.storeName.size() <= 100
+        && (!('profilePhoto' in data) || (
+          data.profilePhoto is string
+          && data.profilePhoto.size() <= 60000
+          && (data.profilePhoto == '' || data.profilePhoto.matches('^data:image\\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$'))
+        ))
+        && data.initialized is bool
+        && data.operators is list && data.operators.size() >= 1 && data.operators.size() <= 20
+        && data.operators[0] is string && data.operators[0].size() >= 1 && data.operators[0].size() <= 60
+        && data.updatedAt is timestamp
+        && isValidId(data.updatedByUid);
+    }
+
+    function isValidEmployee(data) {
+      return data.keys().hasAll([
+          'username', 'loginEmail', 'email', 'name', 'role',
+          'passwordSalt', 'passwordHash', 'isActive', 'addedByUid', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'username', 'loginEmail', 'email', 'name', 'role',
+          'passwordSalt', 'passwordHash', 'isActive', 'addedByUid', 'createdAt', 'updatedAt'
+        ])
+        && data.username is string && data.username.size() >= 3 && data.username.size() <= 40 && data.username.matches('^[a-z0-9._\\-]+$')
+        && data.loginEmail is string && data.loginEmail.size() >= 5 && data.loginEmail.size() <= 150
+        && data.email is string && data.email.size() <= 150
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 80
+        && data.role in ['admin', 'kasir']
+        && data.passwordSalt is string && data.passwordSalt.size() >= 8 && data.passwordSalt.size() <= 64
+        && data.passwordHash is string && data.passwordHash.size() >= 32 && data.passwordHash.size() <= 128
+        && data.isActive is bool
+        && isValidId(data.addedByUid)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMasterItem(data) {
+      return data.keys().hasAll([
+          'storeId', 'name', 'unit', 'itemType', 'category', 'unitLabel',
+          'sellPrice', 'costPrice', 'stockInitial', 'stockIn', 'stockOut',
+          'stockCurrent', 'minStockAlert', 'isActive', 'createdByUid', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'storeId', 'name', 'unit', 'itemType', 'category', 'unitLabel',
+          'sellPrice', 'costPrice', 'stockInitial', 'stockIn', 'stockOut',
+          'stockCurrent', 'minStockAlert', 'isActive', 'createdByUid', 'createdAt', 'updatedAt'
+        ])
+        && data.storeId == 'telaga_mas'
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 100
+        && data.unit in ['Pemancingan', 'Kantin']
+        && data.itemType in ['Barang Fisik', 'Jasa / Non-Stok']
+        && data.category is string && data.category.size() >= 1 && data.category.size() <= 60
+        && data.unitLabel is string && data.unitLabel.size() >= 1 && data.unitLabel.size() <= 20
+        && data.sellPrice is number && data.sellPrice >= 0
+        && data.costPrice is number && data.costPrice >= 0
+        && data.stockInitial is number && data.stockInitial >= 0
+        && data.stockIn is number && data.stockIn >= 0
+        && data.stockOut is number && data.stockOut >= 0
+        && data.stockCurrent is number
+        && data.minStockAlert is number && data.minStockAlert >= 0
+        && data.isActive is bool
+        && isValidId(data.createdByUid)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidExpenseCategory(data) {
+      return data.keys().hasAll(['storeId', 'name', 'unit', 'isActive', 'createdByUid', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['storeId', 'name', 'unit', 'isActive', 'createdByUid', 'createdAt', 'updatedAt'])
+        && data.storeId == 'telaga_mas'
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 80
+        && data.unit in ['Pemancingan', 'Kantin', 'Operasional Bersama']
+        && data.isActive is bool
+        && isValidId(data.createdByUid)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTransaction(data) {
+      return data.keys().hasAll([
+          'storeId', 'receiptNumber', 'transactionDate', 'items',
+          'pemancinganRevenue', 'pemancinganHpp', 'kantinRevenue', 'kantinHpp',
+          'totalAmount', 'totalHpp', 'paymentMethod', 'paymentStatus',
+          'paidAmount', 'remainingDebt', 'customerName', 'notes',
+          'cashierName', 'createdByUid', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'storeId', 'receiptNumber', 'transactionDate', 'items',
+          'pemancinganRevenue', 'pemancinganHpp', 'kantinRevenue', 'kantinHpp',
+          'totalAmount', 'totalHpp', 'paymentMethod', 'paymentStatus',
+          'paidAmount', 'cashReceived', 'changeAmount', 'remainingDebt',
+          'customerName', 'notes', 'cashierName', 'createdByUid', 'createdAt', 'updatedAt'
+        ])
+        && data.storeId == 'telaga_mas'
+        && data.receiptNumber is string && data.receiptNumber.size() >= 3 && data.receiptNumber.size() <= 40 && data.receiptNumber.matches('^[a-zA-Z0-9_\\-]+$')
+        && isValidDateStr(data.transactionDate)
+        && data.items is list && data.items.size() >= 1 && data.items.size() <= 50
+        && data.items[0] is map
+        && data.pemancinganRevenue is number && data.pemancinganRevenue >= 0
+        && data.pemancinganHpp is number && data.pemancinganHpp >= 0
+        && data.kantinRevenue is number && data.kantinRevenue >= 0
+        && data.kantinHpp is number && data.kantinHpp >= 0
+        && data.totalAmount is number && data.totalAmount >= 0
+        && data.totalHpp is number && data.totalHpp >= 0
+        && (data.pemancinganRevenue + data.kantinRevenue) == data.totalAmount
+        && (data.pemancinganHpp + data.kantinHpp) == data.totalHpp
+        && data.paymentMethod in ['Tunai', 'Transfer', 'QRIS', 'Kredit']
+        && data.paymentStatus in ['Lunas', 'Sebagian', 'Belum Lunas']
+        && data.paidAmount is number && data.paidAmount >= 0
+        && (!('cashReceived' in data) || (data.cashReceived is number && data.cashReceived >= 0))
+        && (!('changeAmount' in data) || (data.changeAmount is number && data.changeAmount >= 0))
+        && data.remainingDebt is number && data.remainingDebt >= 0
+        && (data.paidAmount + data.remainingDebt) == data.totalAmount
+        && (data.paymentMethod == 'Kredit' || (data.remainingDebt == 0 && data.paymentStatus == 'Lunas'))
+        && data.customerName is string && data.customerName.size() >= 1 && data.customerName.size() <= 100
+        && data.notes is string && data.notes.size() <= 300
+        && data.cashierName is string && data.cashierName.size() >= 1 && data.cashierName.size() <= 80
+        && isValidId(data.createdByUid)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidDebtPayment(data) {
+      return data.keys().hasAll([
+          'storeId', 'transactionId', 'receiptNumber', 'customerName',
+          'paymentDate', 'amount', 'paymentMethod', 'notes',
+          'recordedByName', 'createdByUid', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'storeId', 'transactionId', 'receiptNumber', 'customerName',
+          'paymentDate', 'amount', 'paymentMethod', 'notes',
+          'recordedByName', 'createdByUid', 'createdAt'
+        ])
+        && data.storeId == 'telaga_mas'
+        && isValidId(data.transactionId)
+        && data.receiptNumber is string && data.receiptNumber.size() >= 3 && data.receiptNumber.size() <= 40 && data.receiptNumber.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.customerName is string && data.customerName.size() >= 1 && data.customerName.size() <= 100
+        && isValidDateStr(data.paymentDate)
+        && data.amount is number && data.amount > 0
+        && data.paymentMethod in ['Tunai', 'Transfer', 'QRIS']
+        && data.notes is string && data.notes.size() <= 200
+        && data.recordedByName is string && data.recordedByName.size() >= 1 && data.recordedByName.size() <= 80
+        && isValidId(data.createdByUid)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidExpense(data) {
+      return data.keys().hasAll([
+          'storeId', 'expenseDate', 'unit', 'category', 'amount',
+          'description', 'paymentMethod', 'recordedByName',
+          'createdByUid', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'storeId', 'expenseDate', 'unit', 'category', 'amount',
+          'description', 'paymentMethod', 'recordedByName',
+          'createdByUid', 'createdAt', 'updatedAt'
+        ])
+        && data.storeId == 'telaga_mas'
+        && isValidDateStr(data.expenseDate)
+        && data.unit in ['Pemancingan', 'Kantin', 'Operasional Bersama']
+        && data.category is string && data.category.size() >= 1 && data.category.size() <= 80
+        && data.amount is number && data.amount > 0
+        && data.description is string && data.description.size() >= 1 && data.description.size() <= 300
+        && data.paymentMethod in ['Tunai', 'Transfer']
+        && data.recordedByName is string && data.recordedByName.size() >= 1 && data.recordedByName.size() <= 80
+        && isValidId(data.createdByUid)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidStockMovement(data) {
+      return data.keys().hasAll([
+          'storeId', 'itemId', 'itemName', 'unit', 'movementDate',
+          'type', 'qtyChange', 'referenceId', 'notes',
+          'recordedByName', 'createdByUid', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'storeId', 'itemId', 'itemName', 'unit', 'movementDate',
+          'type', 'qtyChange', 'referenceId', 'notes',
+          'recordedByName', 'createdByUid', 'createdAt'
+        ])
+        && data.storeId == 'telaga_mas'
+        && isValidId(data.itemId)
+        && data.itemName is string && data.itemName.size() >= 1 && data.itemName.size() <= 100
+        && data.unit in ['Pemancingan', 'Kantin']
+        && isValidDateStr(data.movementDate)
+        && data.type in ['Stok Masuk', 'Penjualan', 'Roll-back Nota', 'Penyesuaian']
+        && data.qtyChange is number
+        && data.referenceId is string && data.referenceId.size() >= 1 && data.referenceId.size() <= 128
+        && data.notes is string && data.notes.size() <= 200
+        && data.recordedByName is string && data.recordedByName.size() >= 1 && data.recordedByName.size() <= 80
+        && isValidId(data.createdByUid)
+        && data.createdAt is timestamp;
+    }
+
+    // 4. Collection Rules (Ordered: Auth -> Static Validation -> Relational Validation)
+
+    match /owner_config/{configId} {
+      allow get: if isSignedIn() && configId == 'primary';
+      allow list: if false;
+      allow create: if isSignedIn()
+        && configId == 'primary'
+        && isValidOwnerConfig(incoming())
+        && incoming().ownerUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && !exists(/databases/$(database)/documents/owner_config/primary);
+      allow update, delete: if false;
+    }
+
+    match /app_settings/{settingId} {
+      allow get: if isSignedIn() && isValidId(settingId) && isStaff();
+      allow list: if isAdmin() && resource.data.storeId == 'telaga_mas';
+      allow create: if isSignedIn() && isValidId(settingId) && isValidAppSettings(incoming())
+        && incoming().updatedByUid == request.auth.uid
+        && incoming().updatedAt == request.time
+        && isStaff();
+      allow update: if isSignedIn() && isValidId(settingId) && isValidAppSettings(incoming())
+        && incoming().updatedByUid == request.auth.uid
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['storeName', 'profilePhoto', 'operators', 'updatedAt', 'updatedByUid'])
+        && isStaff();
+      allow delete: if false;
+    }
+
+    match /employees/{employeeId} {
+      allow get: if isSignedIn() && isValidId(employeeId) && (employeeId == employeeDocId() || isAdmin());
+      allow list: if isAdmin() && resource.data.isActive in [true, false];
+      allow create: if isSignedIn() && isValidId(employeeId) && isValidEmployee(incoming())
+        && incoming().addedByUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin()
+          || (
+            !exists(/databases/$(database)/documents/owner_config/primary)
+            && existsAfter(/databases/$(database)/documents/owner_config/primary)
+            && employeeId == employeeDocId()
+            && incoming().role == 'admin'
+            && incoming().isActive == true
+          )
+        );
+      allow update: if isSignedIn() && isValidId(employeeId) && isValidEmployee(incoming())
+        && incoming().addedByUid == existing().addedByUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'email', 'role', 'isActive', 'passwordSalt', 'passwordHash', 'updatedAt'
+        ])
+        && isAdmin();
+      allow delete: if isSignedIn() && isValidId(employeeId) && isAdmin();
+    }
+
+    match /master_items/{itemId} {
+      allow get: if isSignedIn() && isValidId(itemId) && isStaff();
+      allow list: if isStaff() && resource.data.storeId == 'telaga_mas';
+      allow create: if isSignedIn() && isValidId(itemId) && isValidMasterItem(incoming())
+        && incoming().createdByUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isStaff();
+      allow update: if isSignedIn() && isValidId(itemId) && isValidMasterItem(incoming())
+        && incoming().createdByUid == existing().createdByUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && isStaff()
+        && (
+          isAdmin()
+          || incoming().diff(existing()).affectedKeys().hasOnly([
+            'name', 'unit', 'itemType', 'category', 'unitLabel',
+            'sellPrice', 'costPrice', 'stockInitial', 'stockIn', 'stockOut',
+            'stockCurrent', 'minStockAlert', 'isActive', 'updatedAt'
+          ])
+        );
+      allow delete: if isSignedIn() && isValidId(itemId) && isStaff();
+    }
+
+    match /expense_categories/{categoryId} {
+      allow get: if isSignedIn() && isValidId(categoryId) && isStaff();
+      allow list: if isStaff() && resource.data.storeId == 'telaga_mas';
+      allow create: if isSignedIn() && isValidId(categoryId) && isValidExpenseCategory(incoming())
+        && incoming().createdByUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isStaff();
+      allow update: if isSignedIn() && isValidId(categoryId) && isValidExpenseCategory(incoming())
+        && incoming().createdByUid == existing().createdByUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'unit', 'isActive', 'updatedAt'])
+        && isStaff();
+      allow delete: if isSignedIn() && isValidId(categoryId) && isStaff();
+    }
+
+    match /transactions/{transactionId} {
+      allow get: if isSignedIn() && isValidId(transactionId) && isStaff();
+      allow list: if isStaff() && resource.data.storeId == 'telaga_mas';
+      allow create: if isSignedIn() && isValidId(transactionId) && isValidTransaction(incoming())
+        && incoming().createdByUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isStaff();
+      allow update: if isSignedIn() && isValidId(transactionId) && isValidTransaction(incoming())
+        && incoming().createdByUid == existing().createdByUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && isStaff()
+        && (
+          isAdmin()
+          || (
+            existing().paymentStatus != 'Lunas'
+            && incoming().diff(existing()).affectedKeys().hasOnly(['paidAmount', 'remainingDebt', 'paymentStatus', 'updatedAt'])
+          )
+        );
+      allow delete: if isSignedIn() && isValidId(transactionId) && isStaff();
+    }
+
+    match /debt_payments/{paymentId} {
+      allow get: if isSignedIn() && isValidId(paymentId) && isStaff();
+      allow list: if isStaff() && resource.data.storeId == 'telaga_mas';
+      allow create: if isSignedIn() && isValidId(paymentId) && isValidDebtPayment(incoming())
+        && incoming().createdByUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && isStaff()
+        && exists(/databases/$(database)/documents/transactions/$(incoming().transactionId));
+      allow update: if false;
+      allow delete: if isSignedIn() && isValidId(paymentId) && isStaff();
+    }
+
+    match /expenses/{expenseId} {
+      allow get: if isSignedIn() && isValidId(expenseId) && isStaff();
+      allow list: if isStaff() && resource.data.storeId == 'telaga_mas';
+      allow create: if isSignedIn() && isValidId(expenseId) && isValidExpense(incoming())
+        && incoming().createdByUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isStaff();
+      allow update: if isSignedIn() && isValidId(expenseId) && isValidExpense(incoming())
+        && incoming().createdByUid == existing().createdByUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'expenseDate', 'unit', 'category', 'amount', 'description',
+          'paymentMethod', 'recordedByName', 'updatedAt'
+        ])
+        && isStaff();
+      allow delete: if isSignedIn() && isValidId(expenseId) && isStaff();
+    }
+
+    match /stock_movements/{movementId} {
+      allow get: if isSignedIn() && isValidId(movementId) && isStaff();
+      allow list: if isStaff() && resource.data.storeId == 'telaga_mas';
+      allow create: if isSignedIn() && isValidId(movementId) && isValidStockMovement(incoming())
+        && incoming().createdByUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && isStaff()
+        && exists(/databases/$(database)/documents/master_items/$(incoming().itemId));
+      allow update: if false;
+      allow delete: if isSignedIn() && isValidId(movementId) && isStaff();
+    }
+  }
+}
